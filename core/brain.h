@@ -82,7 +82,8 @@ static void backward(Dec*d,int r,float*dl,float dv){
   if(C_table){ int x=d->key&(NTB-1); TV[r][x]-=C_tlr*0.6f*dv; } }
 static void netinit(int r){ float*p=(float*)&net[r]; for(int i=0;i<NPAR;i++) p[i]=0; Net*n=&net[r]; for(int i=0;i<NS;i++)for(int j=0;j<HID;j++){ n->Ws[i][j]=gaussish()*0.12f; n->Vs[i][j]=gaussish()*0.2f; } for(int i=0;i<NC;i++)for(int j=0;j<HID;j++) n->Wc[i][j]=gaussish()*0.2f; for(int j=0;j<HID;j++){ n->v[j]=gaussish()*0.02f; n->vv[j]=gaussish()*0.02f; }
   float*a=(float*)&adam_m[r],*b=(float*)&adam_v[r]; for(int i=0;i<NPAR;i++)a[i]=b[i]=0; adam_t[r]=0; }
-static void tabinit(int r){ for(int i=0;i<NTB;i++) TP[r][i]=TA[r][i]=TV[r][i]=0; if(r==0) for(int i=0;i<NCNT;i++) CNT[i]=0; }
+static void forget(); static void again();
+static void tabinit(int r){ for(int i=0;i<NTB;i++) TP[r][i]=TA[r][i]=TV[r][i]=0; if(r==0){ for(int i=0;i<NCNT;i++) CNT[i]=0; forget(); again(); } }
 static void adam(int r,float scale){ float*p=(float*)&net[r],*g=(float*)&gnet,*m=(float*)&adam_m[r],*v=(float*)&adam_v[r]; adam_t[r]++; float t=adam_t[r]; float c1=1-fexp(t*flog(0.9f)),c2=1-fexp(t*flog(0.999f)); float gn=0; for(int i=0;i<NPAR;i++) gn+=g[i]*g[i]; gn=FSQRT(gn)*scale; float cl=gn>0.7f?0.7f/gn:1; float lr=C_lr/c1;
   for(int i=0;i<NPAR;i++){ float x=g[i]*scale*cl; m[i]=0.9f*m[i]+0.1f*x; v[i]=0.999f*v[i]+0.001f*x*x; p[i]-=lr*m[i]/(FSQRT(v[i]/c2)+1e-6f); g[i]=0; } }
 
@@ -123,6 +124,16 @@ static int minimize(u32 seed,int who){ int keep=LEARN_REC; LEARN_REC=0; for(int 
   tryday(seed,who); for(int p=0;p<NPR;p++) for(int i=0;i<NSCR[p];i++) if(!SKIP[p][i]) need++; SCRIPT=0; LEARN_REC=keep; return need; }
 static void gae(){ // 하루가 끝난 뒤 되짚기
   for(int b=0;b<FD;b++){ int i=HEAD[b]; if(i<0||!LEARN_REC) continue; static int st[4096]; int n=0; while(i>=0&&n<4096){ st[n++]=i; i=D[i].next; } float a=0,nv=0; int nt=WD.t; for(int k=n-1;k>=0;k--){ Dec*d=&D[st[k]]; int dt=nt-d->t; float gm=fexp(dt*flog(C_gam)); float del=d->rew+(k==n-1?0:gm*nv)-d->val; a=del+(k==n-1?0:gm*C_lam*a); d->adv=a; d->ret=a+d->val; nv=d->val; nt=d->t; } } }
+// 성공한 날 되새기기: 누군가 나간 날의 선택을 스물네 날치까지 외워 두고 틈틈이 다시 봅니다
+#define SLOTS 24
+#define SDEC 320
+#define SCF 12000
+static Dec SD[SLOTS][SDEC]; static CF SC[SLOTS][SCF]; static int SN[SLOTS], SW; static float C_sil=0.4f; static int LOWRATE=1, GOODS, DAYS; // 닷새에 하루쯤 나가게 되면 되새김을 그만둠
+
+static void remember(){ DAYS++; if(WD.nesc) GOODS++; if(DAYS>=128){ if(GOODS*5>DAYS) LOWRATE=0; DAYS=GOODS=0; } if(!LEARN_REC||!WD.nesc||C_sil<=0) return; int n=0,cf=0,k=SW; for(int b=0;b<NPR;b++){ int i=HEAD[b]; if(i<0) continue; static int st[4096]; int m=0; while(i>=0&&m<4096){ st[m++]=i; i=D[i].next; } int goal=-1; for(int q=m-1;q>=0;q--) if(D[st[q]].rew>=0.45f){ goal=q; break; } if(goal<0) continue; float R=0; int nt=WD.t; for(int q=goal;q>=0;q--){ Dec*d=&D[st[q]]; float r=d->rew>=0.45f?(d->rew>=0.95f?1:C_buddy):0; R=r+R*fexp((nt-d->t)*flog(C_gam)); nt=d->t; if(n>=SDEC||cf+d->nc>SCF) break; Dec*e=&SD[k][n++]; *e=*d; e->ret=R; e->co=cf; for(int c=0;c<d->nc;c++) SC[k][cf++]=CP[d->co+c]; } }
+  if(n){ SN[k]=n; SW=(SW+1)%SLOTS; } }
+static void again(){ LOWRATE=1; GOODS=DAYS=0; }
+static void forget(){ for(int i=0;i<SLOTS;i++) SN[i]=0; SW=0; }
 static float STAT[12];
 static int ORD[MAXD];
 static void learn(){
@@ -131,5 +142,6 @@ static void learn(){
       for(int i=0;i<n;i++){ Dec*d=&D[ORD[i]]; float V=forward(d,r); float lp=flog(PR[d->act]+1e-12f); float ratio=fexp(lp-d->logp); float A=(d->adv-m)/s; if(A>6)A=6; if(A<-6)A=-6; int clip=(A>0&&ratio>1+C_clip)||(A<0&&ratio<1-C_clip); float Hh=0; for(int c=0;c<d->nc;c++) Hh-=PR[c]*flog(PR[c]+1e-12f);
         float dl[MC]; for(int c=0;c<d->nc;c++){ float g=0; if(!clip) g+=A*ratio*(PR[c]-(c==d->act)); g+=C_ent[r]*PR[c]*(flog(PR[c]+1e-12f)+Hh); dl[c]=g; } float ve=V-d->ret; if(ve>1)ve=1; if(ve<-1)ve=-1; backward(d,r,dl,0.5f*ve); ent+=Hh; kl+=d->logp-lp; vl+=ve*ve; cnt++;
         if(++inb==C_mb||i==n-1){ if(C_net) adam(r,1.0f/inb); inb=0; } } }
+    if(r==0&&C_sil>0&&LOWRATE){ int inb=0; for(int k=0;k<SLOTS;k++) for(int i=0;i<SN[k];i++){ Dec*d=&SD[k][i]; static CF tmp[MC]; int co=d->co; if(NCP+d->nc>=MAXCP) break; for(int c=0;c<d->nc;c++) CP[NCP+c]=SC[k][co+c]; Dec e2=*d; e2.co=NCP; float V=forward(&e2,0); float A=d->ret-V; if(A<=0.02f) continue; float dl[MC]; float g=C_sil*(A/s>4?4:A/s); for(int c=0;c<d->nc;c++) dl[c]=g*(PR[c]-(c==d->act)); if(A>1)A=1; backward(&e2,0,dl,-0.25f*A); if(++inb==C_mb){ if(C_net) adam(0,1.0f/inb); inb=0; } } if(inb&&C_net) adam(0,1.0f/C_mb); }
     STAT[r*4]=ent/cnt; STAT[r*4+1]=kl/cnt; STAT[r*4+2]=vl/cnt; STAT[r*4+3]=n; }
   ND=0; NCP=0; }

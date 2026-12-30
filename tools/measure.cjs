@@ -1,0 +1,6 @@
+// 성적 재기. node tools/measure.cjs map=laundry seed=1 rounds=5 days=2500 cur=0 sil=0 → 한 줄 JSON
+const PB=require('./load.cjs'); const a=Object.fromEntries(process.argv.slice(2).map(s=>s.split('='))); const map=PB.parse(PB_MAPS.find(m=>m.id===a.map)); const L=new PB_LAB.Lab(()=>{}); const out={map:a.map,seed:+(a.seed||1)};
+out.newborn=L.load({map,seed:out.seed}).newborn; for(const k of ['cur','sil','buddy','table','net']) if(a[k]!==undefined){ L.j.set({[k]:+a[k]}); out[k]=+a[k]; } out.newborn=L.measure(1000); const R=+(a.rounds||5),D=+(a.days||2500); out.rounds=[]; const t0=Date.now(); const make=L.film; if(!a.film) L.film=()=>null;
+const go=n=>{ const e=L.day+n; while(L.day<e) L.batch(); };
+for(let r=0;r<R;r++){ go(D); const p=L.measure(400); L.turn(true); go(D); const g=L.measure(400); L.turn(true); out.rounds.push([p.rate,g.rate,p.by.map(v=>+v.toFixed(3)),g.by.map(v=>+v.toFixed(3))]); }
+out.first=L.first; if(a.cross!=='0'){ const n=L.gens.P.length,j=L.j; const f=(p,g)=>{ j.unsnap(0,L.gens.P[p]); j.unsnap(1,L.gens.G[g]); return L.measure(400,55e7).rate; }; out.cross={firstP_firstG:f(1,0),firstP_lastG:f(1,n-1),lastP_firstG:f(n-1,0),lastP_lastG:f(n-1,n-1)}; } if(a.film) out.kinds=Object.keys(L.min).length; out.sec=(Date.now()-t0)/1000|0; console.log(JSON.stringify(out));

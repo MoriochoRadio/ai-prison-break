@@ -9,11 +9,12 @@ EX void j_finish(){ w_finish(&BASE); }
 EX void b_seed(int s){ RS=s*2654435761u+1; if(!RS) RS=5; }
 EX void b_init(int r){ netinit(r); tabinit(r); }
 EX void b_tab(int r){ tabinit(r); }
+EX void b_forget(){ forget(); }
 EX float* b_net(int r){ return (float*)&net[r]; }
 EX float* b_tp(int r){ return TP[r]; } EX float* b_tv(int r){ return TV[r]; }
 EX int b_npar(){ return NPAR; }
-EX void c_set(int i,float v){ switch(i){case 0:C_lr=v;break;case 1:C_tlr=v;break;case 2:C_ent[0]=v;break;case 3:C_ent[1]=v;break;case 4:C_gam=v;break;case 5:C_lam=v;break;case 6:C_clip=v;break;case 7:C_cur=v;break;case 8:C_buddy=v;break;case 9:C_catch=v;break;case 10:C_table=v;break;case 11:C_epochs=v;break;case 12:C_mb=v;break;case 13:C_learnmask=v;break;case 14:GREEDY=v;break;case 15:LEARN_REC=v;break;case 16:C_net=v;break;} }
-EX int d_run(int seed){ dayrun(seed); gae(); return WD.nesc; }
+EX void c_set(int i,float v){ switch(i){case 0:C_lr=v;break;case 1:C_tlr=v;break;case 2:C_ent[0]=v;break;case 3:C_ent[1]=v;break;case 4:C_gam=v;break;case 5:C_lam=v;break;case 6:C_clip=v;break;case 7:C_cur=v;break;case 8:C_buddy=v;break;case 9:C_catch=v;break;case 10:C_table=v;break;case 11:C_epochs=v;break;case 12:C_mb=v;break;case 13:C_learnmask=v;break;case 14:GREEDY=v;break;case 15:LEARN_REC=v;break;case 16:C_net=v;break;case 17:C_sil=v;break;} }
+EX int d_run(int seed){ dayrun(seed); gae(); remember(); return WD.nesc; }
 EX void d_start(int seed,int rec){ daystart(seed); WD.rec=rec; }
 EX int d_tick(){ if(!WD.over) daytick(&WD); return WD.over; }
 EX void d_learn(){ learn(); }

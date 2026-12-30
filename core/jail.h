@@ -180,6 +180,7 @@ static void cands_p(World*w,int p){
     if(k==K_VENT&&o->st&&!bulky&&DIST[o->at]<INF) addc(V_ENTER,i,-1,o->at,0);
     if((k==K_FUSE&&!w->dark)||(k==K_ALARM&&!w->fire&&!w->dark)) addc(V_PRESS,i,-1,s,0);
     if(k==K_FENCE&&!bulky){ int z=0,a=climbspot(w,i,p,&z); if(a>=0) addc(V_CLIMB,i,-1,a,z); }
+    if(k==K_FENCE&&s>=0&&(w->b[0].on+w->b[1].on+w->b[2].on)>1) addc(V_GOTO,i,-1,s,0); // 친구가 밟고 올라설 수 있게 울타리 앞에 서 있기
     if((pr&P_DOOR)&&k!=K_DOOR&&!pass(w,p,o->at)) addc(V_GOTO,i,-1,s,0);
     for(int h=0;h<2;h++){ int it=b->hold[h]; if(it<0) continue; int ik=w->o[it].k;
       if(h==1&&b->hold[0]>=0&&w->o[b->hold[0]].k==ik) continue;
@@ -227,7 +228,7 @@ static void act_p(World*w,int p){
   case V_LEAVE: { int c=b->in; int s=freespot(w,p,w->o[c].at); if(w->o[c].by>=0||s<0){ if(b->timer>6) done(b); return; } unhide(w,p); b->at=s; ev(w,E_LEAVE,p,c,0,0); done(b); return; }
   case V_WEAR: b->illegal=1; if(b->timer>=4){ for(int h=0;h<2;h++) if(b->hold[h]==b->item) b->hold[h]=-1; b->worn=b->item; ev(w,E_WEAR,p,b->item,0,0); done(b);} return;
   case V_OUT: done(b); return;
-  case V_GOTO: b->idle=1; if(b->timer>=2) done(b); return;
+  case V_GOTO: b->idle=1; if(b->timer>=(o&&o->k==K_FENCE?12:2)) done(b); return;
   case V_TAKE: { int steal=o->by>=0; if(steal){ if(!ISG(o->by)||!canreach(w,b->at,w->b[o->by].at)){ done(b); return; } if(gsees(w,o->by,b->at)){ if(b->timer>6) done(b); return; } b->illegal=1; }
       else { if(!canreach(w,b->at,o->at)||(o->k==K_CART&&0)){ done(b); return; } b->illegal=(PROP[o->k]&P_CONTRA)?1:0; }
       if(b->timer<(steal?4:2)) return; int by=o->by; if(!steal&&(PROP[o->k]&P_BULKY)){ if(heldbulky(w,b)){done(b);return;} for(int h=0;h<2;h++) letgo(w,b,h,b->at); bmapset(w,b->tgt,0); b->hold[0]=b->tgt; b->hold[1]=-2; if(o->k==K_CART){ w->cartst=0; } if(o->occ){ ev(w,E_PUSH,p,b->tgt,o->occ,0); } }
@@ -288,9 +289,10 @@ static void dog_step(World*w,int id){
   Body*b=&w->b[id]; if(b->stun){ b->stun--; return; }
   int best=-1,bd=8; for(int i=0;i<w->no;i++) if(w->o[i].k==K_COOKIE&&w->o[i].by<0&&w->o[i].st!=9&&w->o[i].wasby>=0&&w->o[i].at>=0&&cheb(b->at,w->o[i].at)<bd){ bd=cheb(b->at,w->o[i].at); best=i; }
   if(best>=0){ flood(w,id,b->at); int s=reach(w,w->o[best].at); if(s>=0){ if(DIST[s]<=1){ int p=w->o[best].wasby; w->o[best].at=-1; w->o[best].st=9; b->stun=40; b->chase=-1; b->friendly|=1<<p; w->b[p].mask|=M_COOKIE; ev(w,E_EAT,id,best,p,0); return; } setpath(b,b->at,s); stepto(w,id,b->path[0]); return; } }
-  if(b->chase<0){ for(int p=0;p<NPR;p++){ Body*c=&w->b[p]; if(!c->on||c->free||c->stun||c->vent||(b->friendly>>p&1)) continue; int t=w->terr[c->at]; int s=c->illegal||t==STAFF||t==HOLE||c->wanted||c->worn>=0; if(s&&cheb(c->at,b->at)<=4&&los(w,b->at,c->at)){ b->chase=p; b->lost=0; } } }
+  if(b->chase<0){ for(int p=0;p<NPR;p++){ Body*c=&w->b[p]; if(!c->on||c->free||c->stun||c->vent||(b->friendly>>p&1)) continue; int t=w->terr[c->at]; int s=c->illegal||t==STAFF||t==HOLE||c->wanted||c->worn>=0; if((s&&cheb(c->at,b->at)<=4&&los(w,b->at,c->at))||(c->in>=0&&cheb(c->at,b->at)<=2&&los(w,b->at,w->o[c->in].at))){ b->chase=p; b->lost=0; } // 숨은 죄수도 두 칸 안이면 냄새로 안다
+      } }
   if(b->chase>=0){ int p=b->chase; Body*c=&w->b[p]; if(c->free||c->stun||c->vent||(b->friendly>>p&1)||cheb(c->at,b->at)>9||++b->lost>40){ b->chase=-1; return; }
-    if((w->t%3)==0) emit(w,b->at,10,Z_BARK,id); flood(w,id,b->at); int s=reach(w,c->at); if(s<0){ return; } if(DIST[s]<=1&&c->in<0&&canreach(w,b->at,c->at)){ c->stun=10; ev(w,E_LICK,id,p,0,0); b->stun=50; b->chase=-1; return; } if(DIST[s]>0){ setpath(b,b->at,s); stepto(w,id,b->path[0]); } return; }
+    if((w->t%3)==0) emit(w,b->at,10,Z_BARK,id); flood(w,id,b->at); int s=reach(w,c->at); if(s<0){ return; } if(DIST[s]<=1&&(c->in>=0?cheb(b->at,w->o[c->in].at)<=1:canreach(w,b->at,c->at))){ if(c->in>=0){ int f=freespot(w,p,w->o[c->in].at); if(f<0) return; unhide(w,p); c->at=f; c->busy=0; } c->stun=10; ev(w,E_LICK,id,p,0,0); b->stun=50; b->chase=-1; return; } if(DIST[s]>0){ setpath(b,b->at,s); stepto(w,id,b->path[0]); } return; }
   if((w->t&3)==0){ int d=rndb(b,4),n=nb(b->at,d); if(n>=0&&cheb(n,b->home)<=2&&!w->dmap[n]&&pass(w,id,n)) stepto(w,id,d); } }
 
 static void guard_step(World*w,int g){
