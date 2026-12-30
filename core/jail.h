@@ -55,13 +55,14 @@ typedef struct {
   i8 chase; u8 lost; i16 last;   // 간수: 쫓는 죄수
   u8 note[NPR];                  // 간수: 죄수별 의심
   i16 nz; u8 nk, nage;           // 들은 소리
+  u8 lostkey, keyid;               // 간수: 열쇠가 없어진 걸 알아챌 때까지
   u8 friendly;                   // 개: 정든 죄수 비트
   int mask; u8 gate; u8 vent;             // 죄수: 쓴 꾀, 환풍구 안
   int start;
 } Body;
 typedef struct {
   u32 rng; i16 t, T; u8 terr[N]; u8 dmap[N], bmap[N]; Obj o[MO]; int no; Body b[MB];
-  u8 dark; i16 darkt, fire; i16 cart_o; i8 cartst; i16 cartt, cartstuck; int cartpos; int rolls; u8 over; int nesc; u8 rec; i16 cartper, cart0;
+  u8 stopat; u8 dark; i16 darkt, fire; i16 cart_o; i8 cartst; i16 cartt, cartstuck; int cartpos; int rolls; u8 over; int nesc; u8 rec; i16 cartper, cart0;
 } World;
 typedef struct { u8 verb; i16 tgt; i8 item; i16 stand; i16 dist; i16 aux; } Cand;
 typedef struct { i16 t; u8 e; i8 who; i16 a, b, c; } Ev;
@@ -86,7 +87,7 @@ static inline int isfloor(int t){return t==OUT||t>=FLOOR;}
 static inline int seethru(int t){return t!=WALL&&t!=BRICKW;}
 #define ISP(b) ((b)<NPR)
 #define ISG(b) ((b)>=FG&&(b)<FD)
-#define ISD(b) ((b)>=FD)
+#define ISD(b) ((b)>=FD&&(b)<MB)
 
 static inline int disguised(World*w,int p){ int u=w->b[p].worn; return u>=0&&!w->o[u].known; }
 static inline int haskey(World*w,Body*b){ for(int h=0;h<2;h++) if(b->hold[h]>=0){ Obj*o=&w->o[b->hold[h]]; if(o->k==K_KEY&&!o->known) return 1; } return 0; }
@@ -115,6 +116,10 @@ static int setpath(Body*b,int s,int g){ if(DIST[g]>=INF) return 0; int n=DIST[g]
 static int reach(World*w,int t){ int best=-1,bd=INF; if(DIST[t]<bd){bd=DIST[t];best=t;}
   for(int d=0;d<4;d++){ int n=nb(t,d); if(n<0) continue; if(DIST[n]<bd){bd=DIST[n];best=n;} 
     if(w->terr[n]==BARS||w->terr[n]==FENCEW){ int m=nb(n,d); if(m>=0&&DIST[m]<bd){bd=DIST[m];best=m;} } } return best; }
+static int los(World*w,int a,int b);
+// 던져 줄 수 있는 자리: 다섯 칸 안이고 사이가 트인 곳(철창 너머도 됨)
+static int throwspot(World*w,int t){ int best=-1,bd=INF; for(int y=ty(t)-4;y<=ty(t)+4;y++) for(int x=tx(t)-4;x<=tx(t)+4;x++){ if(x<0||y<0||x>=W||y>=H) continue; int c=y*W+x; if(DIST[c]<bd&&w->terr[c]!=OUT&&(c==t||los(w,c,t))){ bd=DIST[c]; best=c; } } return best; }
+static int canthrow(World*w,int s,int t){ return s==t||(cheb(s,t)<=5&&los(w,s,t)); }
 static int canreach(World*w,int s,int t){ if(s==t) return 1; for(int d=0;d<4;d++){ int n=nb(t,d); if(n<0) continue; if(n==s) return 1; if(w->terr[n]==BARS||w->terr[n]==FENCEW){ if(nb(n,d)==s) return 1; } } return 0; }
 static int los(World*w,int a,int b){
   int x0=tx(a),y0=ty(a),x1=tx(b),y1=ty(b),dx=iabs(x1-x0),dy=iabs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1,e=dx-dy;
@@ -134,7 +139,7 @@ static void emit(World*w,int at,int r,int z,int by){
     b->nz=at; b->nk=z; b->nage=0; } }
 static void bmapset(World*w,int i,int on){ Obj*o=&w->o[i]; if(PROP[o->k]&P_BULKY) w->bmap[o->at]=on?i+1:0; }
 static void letgo(World*w,Body*b,int h,int at){ int i=b->hold[h]; if(i<0) return; Obj*o=&w->o[i]; o->by=-1; o->at=at; if(PROP[o->k]&P_BULKY){ b->hold[0]=b->hold[1]=-1; bmapset(w,i,1);} else b->hold[h]=-1; }
-static void sendhome(World*w,int i){ Obj*o=&w->o[i]; if(PROP[o->k]&P_BULKY) return; o->by=-1; o->at=o->home; o->st=0; o->known=0; }
+static void sendhome(World*w,int i){ Obj*o=&w->o[i]; if(PROP[o->k]&P_BULKY) return; if(o->home<0&&o->param&&w->b[FG+o->param-1].on&&w->b[FG+o->param-1].hold[0]<0){ o->by=FG+o->param-1; o->at=w->b[o->by].at; o->known=0; o->st=0; w->b[o->by].hold[0]=i; w->b[o->by].lostkey=0; return; } o->by=-1; if(o->home<0){ return; } o->at=o->home; o->st=0; o->known=0; }
 static int heldbulky(World*w,Body*b){ return b->hold[0]>=0&&(PROP[w->o[b->hold[0]].k]&P_BULKY); }
 static void unhide(World*w,int p){ Body*b=&w->b[p]; if(b->in>=0){ w->o[b->in].occ&=~(1<<p); b->in=-1; } b->vent=0; }
 static int freespot(World*w,int b,int t){ if(pass(w,b,t)&&!w->dmap[t]) return t; for(int d=0;d<4;d++){int n=nb(t,d); if(n>=0&&pass(w,b,n)&&!w->dmap[n]) return n;} return -1; }
@@ -166,11 +171,11 @@ static void cands_p(World*w,int p){
   if(b->in>=0){ addc(V_WAIT,-1,-1,-1,0); addc(V_WAITL,-1,-1,-1,0); addc(V_LEAVE,-1,-1,-1,0); return; }
   addc(V_WAIT,-1,-1,-1,0); addc(V_WAITL,-1,-1,-1,0);
   int out=-1,od=INF; for(int i=0;i<N;i++) if(w->terr[i]==OUT&&DIST[i]<od){od=DIST[i];out=i;} if(out>=0) addc(V_OUT,-1,-1,out,0);
-  int bulky=heldbulky(w,b), full=b->hold[0]!=-1&&b->hold[1]!=-1, none=b->hold[0]==-1&&b->hold[1]==-1;
+  int bulky=heldbulky(w,b), full=b->hold[0]!=-1&&b->hold[1]!=-1, none=0;
   for(int h=0;h<2;h++) if(b->hold[h]>=0&&w->o[b->hold[h]].k==K_UNIFORM&&b->worn<0) addc(V_WEAR,-1,b->hold[h],-1,0);
   for(int i=0;i<w->no;i++){ Obj*o=&w->o[i]; int k=o->k,pr=PROP[k]; if(o->by>=0) { if(ISG(o->by)&&!full){ int s=reach(w,w->b[o->by].at); if(s>=0) addc(V_TAKE,i,-1,s,1);} continue; }
     int s=reach(w,o->at); if(k!=K_FENCE&&s<0) continue;
-    if(pr&P_CARRY){ if(pr&P_BULKY?none:!full) addc(V_TAKE,i,-1,s,0); }
+    if(pr&P_CARRY){ if(pr&P_BULKY?!bulky:!full) addc(V_TAKE,i,-1,s,0); }
     if((pr&P_HIDE)&&!bulky&&!o->occ){ int a=-1,ad=INF; for(int d=0;d<4;d++){int n=nb(o->at,d); if(n>=0&&DIST[n]<ad){ad=DIST[n];a=n;}} if(a>=0) addc(V_ENTER,i,-1,a,0); }
     if(k==K_VENT&&o->st&&!bulky&&DIST[o->at]<INF) addc(V_ENTER,i,-1,o->at,0);
     if((k==K_FUSE&&!w->dark)||(k==K_ALARM&&!w->fire&&!w->dark)) addc(V_PRESS,i,-1,s,0);
@@ -184,7 +189,7 @@ static void cands_p(World*w,int p){
       else if((pr&P_DOOR)&&o->st&&k!=K_DOOR&&!(PROP[ik]&P_BULKY)) addc(V_PLACE,i,it,s,0);
     } }
   // 울타리는 물건처럼 가운데 칸 기준으로 놓기
-  for(int q=0;q<MB;q++){ Body*c=&w->b[q]; if(q==p||!c->on||c->free) continue; if(ISP(q)&&(c->in>=0||c->vent||c->stun)) continue; if(ISG(q)) continue; int s=reach(w,c->at); if(s<0) continue;
+  for(int q=0;q<MB;q++){ Body*c=&w->b[q]; if(q==p||!c->on||c->free) continue; if(ISP(q)&&(c->in>=0||c->vent||c->stun)) continue; if(ISG(q)) continue; int s=throwspot(w,c->at); if(s<0) continue;
     for(int h=0;h<2;h++){ int it=b->hold[h]; if(it<0) continue; int ik=w->o[it].k; if(ISD(q)? ik==K_COOKIE : (!(PROP[ik]&P_BULKY)&&(c->hold[0]==-1||c->hold[1]==-1))) addc(V_GIVE,100+q,it,s,0); } }
 }
 static void cands_g(World*w,int g){
@@ -218,15 +223,15 @@ static void done(Body*b){ b->busy=0; b->illegal=0; b->idle=0; }
 static void act_p(World*w,int p){
   Body*b=&w->b[p]; Obj*o=b->tgt>=0&&b->tgt<100?&w->o[b->tgt]:0; b->timer++;
   switch(b->verb){
-  case V_WAIT: case V_WAITL: b->idle=1; if(b->timer>=(b->verb==V_WAIT?8:30)) done(b); return;
+  case V_WAIT: case V_WAITL: b->idle=1; if(b->in>=0&&w->o[b->in].k==K_CART&&w->cartst==1&&b->timer>=8){ if(b->timer>150) done(b); return; } if(b->timer>=(b->verb==V_WAIT?8:b->in>=0?60:30)) done(b); return;
   case V_LEAVE: { int c=b->in; int s=freespot(w,p,w->o[c].at); if(w->o[c].by>=0||s<0){ if(b->timer>6) done(b); return; } unhide(w,p); b->at=s; ev(w,E_LEAVE,p,c,0,0); done(b); return; }
   case V_WEAR: b->illegal=1; if(b->timer>=4){ for(int h=0;h<2;h++) if(b->hold[h]==b->item) b->hold[h]=-1; b->worn=b->item; ev(w,E_WEAR,p,b->item,0,0); done(b);} return;
   case V_OUT: done(b); return;
   case V_GOTO: b->idle=1; if(b->timer>=2) done(b); return;
   case V_TAKE: { int steal=o->by>=0; if(steal){ if(!ISG(o->by)||!canreach(w,b->at,w->b[o->by].at)){ done(b); return; } if(gsees(w,o->by,b->at)){ if(b->timer>6) done(b); return; } b->illegal=1; }
       else { if(!canreach(w,b->at,o->at)||(o->k==K_CART&&0)){ done(b); return; } b->illegal=(PROP[o->k]&P_CONTRA)?1:0; }
-      if(b->timer<2) return; int by=o->by; if(!steal&&(PROP[o->k]&P_BULKY)){ if(b->hold[0]!=-1||b->hold[1]!=-1){done(b);return;} bmapset(w,b->tgt,0); b->hold[0]=b->tgt; b->hold[1]=-2; if(o->k==K_CART){ w->cartst=0; } if(o->occ){ ev(w,E_PUSH,p,b->tgt,o->occ,0); } }
-      else { int h=b->hold[0]==-1?0:b->hold[1]==-1?1:-1; if(h<0){done(b);return;} b->hold[h]=b->tgt; if(by>=0) w->b[by].hold[0]=-1; }
+      if(b->timer<(steal?4:2)) return; int by=o->by; if(!steal&&(PROP[o->k]&P_BULKY)){ if(heldbulky(w,b)){done(b);return;} for(int h=0;h<2;h++) letgo(w,b,h,b->at); bmapset(w,b->tgt,0); b->hold[0]=b->tgt; b->hold[1]=-2; if(o->k==K_CART){ w->cartst=0; } if(o->occ){ ev(w,E_PUSH,p,b->tgt,o->occ,0); } }
+      else { int h=b->hold[0]==-1?0:b->hold[1]==-1?1:-1; if(h<0){done(b);return;} b->hold[h]=b->tgt; if(by>=0){ w->b[by].hold[0]=-1; w->b[by].lostkey=60; w->b[by].keyid=b->tgt; } }
       o->by=p; o->at=b->at; o->st=0; ev(w,steal?E_STEAL:E_TAKE,p,b->tgt,by,0); done(b); return; }
   case V_ENTER: if(o->k==K_VENT){ b->illegal=1; if(b->timer<3) return; if(!o->st){done(b);return;} b->vent=b->tgt+1; b->mask|=M_VENT; ev(w,E_ENTER,p,b->tgt,0,0); done(b); return; }
       if(o->by>=0||o->occ||manh(o->at,b->at)>1){ done(b); return; } b->illegal=1; if(b->timer<2) return; o->occ|=1<<p; b->in=b->tgt; b->at=o->at; ev(w,E_ENTER,p,b->tgt,0,0); done(b); return;
@@ -237,7 +242,7 @@ static void act_p(World*w,int p){
       if(o->hp<=0){ if(o->k==K_BRICK){ w->terr[o->at]=HOLE; ev(w,E_DUG,p,b->tgt,0,0);} else { o->st=1; ev(w,E_UNSCREW,p,b->tgt,0,0);} done(b);} else if(b->timer>=20) done(b); return;
   case V_COVER: b->illegal=o->k==K_CAM; if(b->timer<3) return; { int i=b->item; if(o->st){done(b);return;} for(int h=0;h<2;h++) if(b->hold[h]==i) b->hold[h]=-1; if(b->hold[1]==-2) b->hold[1]=-1; Obj*it=&w->o[i]; it->by=-1; it->at=o->at; if(PROP[it->k]&P_BULKY){ int s=freespot(w,100,b->at); it->at=s<0?b->at:s; bmapset(w,i,1);} o->st=1; o->wasby=p;
       if(o->k==K_CAM){ b->mask|=M_COVER; ev(w,E_COVER,p,b->tgt,i,0);} else ev(w,E_DUMMY,p,b->tgt,i,0); done(b); return; }
-  case V_GIVE: { Body*c=&w->b[b->tgt-100]; if(!canreach(w,b->at,c->at)){done(b);return;} if(b->timer<2) return; int i=b->item,h=b->hold[0]==i?0:1; if(b->hold[h]!=i){done(b);return;}
+  case V_GIVE: { Body*c=&w->b[b->tgt-100]; if(!canthrow(w,b->at,c->at)){done(b);return;} if(b->timer<2) return; int i=b->item,h=b->hold[0]==i?0:1; if(b->hold[h]!=i){done(b);return;}
       if(ISD(b->tgt-100)){ b->hold[h]=-1; w->o[i].by=-1; w->o[i].at=-1; w->o[i].st=9; c->stun=40; c->chase=-1; c->friendly|=1<<p; b->mask|=M_COOKIE; ev(w,E_EAT,b->tgt-100,i,p,0); done(b); return; }
       int ch=c->hold[0]==-1?0:c->hold[1]==-1?1:-1; if(ch<0||c->in>=0||c->vent){done(b);return;} b->hold[h]=-1; c->hold[ch]=i; w->o[i].by=b->tgt-100; b->mask|=M_BUDDY; c->mask|=M_BUDDY; c->busy=0; ev(w,E_GIVE,p,i,b->tgt-100,0); done(b); return; }
   case V_PLACE: { if(b->timer<2) return; int i=b->item,h=b->hold[0]==i?0:1; if(b->hold[h]!=i){done(b);return;} int s=b->at; Obj*it=&w->o[i];
@@ -285,11 +290,11 @@ static void dog_step(World*w,int id){
   if(best>=0){ flood(w,id,b->at); int s=reach(w,w->o[best].at); if(s>=0){ if(DIST[s]<=1){ int p=w->o[best].wasby; w->o[best].at=-1; w->o[best].st=9; b->stun=40; b->chase=-1; b->friendly|=1<<p; w->b[p].mask|=M_COOKIE; ev(w,E_EAT,id,best,p,0); return; } setpath(b,b->at,s); stepto(w,id,b->path[0]); return; } }
   if(b->chase<0){ for(int p=0;p<NPR;p++){ Body*c=&w->b[p]; if(!c->on||c->free||c->stun||c->vent||(b->friendly>>p&1)) continue; int t=w->terr[c->at]; int s=c->illegal||t==STAFF||t==HOLE||c->wanted||c->worn>=0; if(s&&cheb(c->at,b->at)<=4&&los(w,b->at,c->at)){ b->chase=p; b->lost=0; } } }
   if(b->chase>=0){ int p=b->chase; Body*c=&w->b[p]; if(c->free||c->stun||c->vent||(b->friendly>>p&1)||cheb(c->at,b->at)>9||++b->lost>40){ b->chase=-1; return; }
-    if((w->t%3)==0) emit(w,b->at,10,Z_BARK,id); flood(w,id,b->at); int s=reach(w,c->at); if(s<0){ return; } if(DIST[s]<=1&&c->in<0&&canreach(w,b->at,c->at)){ c->stun=10; ev(w,E_LICK,id,p,0,0); b->stun=12; return; } if(DIST[s]>0){ setpath(b,b->at,s); stepto(w,id,b->path[0]); } return; }
+    if((w->t%3)==0) emit(w,b->at,10,Z_BARK,id); flood(w,id,b->at); int s=reach(w,c->at); if(s<0){ return; } if(DIST[s]<=1&&c->in<0&&canreach(w,b->at,c->at)){ c->stun=10; ev(w,E_LICK,id,p,0,0); b->stun=50; b->chase=-1; return; } if(DIST[s]>0){ setpath(b,b->at,s); stepto(w,id,b->path[0]); } return; }
   if((w->t&3)==0){ int d=rndb(b,4),n=nb(b->at,d); if(n>=0&&cheb(n,b->home)<=2&&!w->dmap[n]&&pass(w,id,n)) stepto(w,id,d); } }
 
 static void guard_step(World*w,int g){
-  Body*b=&w->b[g]; if(b->stun){ b->stun--; return; } if(b->nage<250) b->nage++;
+  Body*b=&w->b[g]; if(b->stun){ b->stun--; return; } if(b->nage<250) b->nage++; if(b->lostkey&&--b->lostkey==0&&w->o[b->keyid].by!=g){ w->o[b->keyid].known=1; ev(w,E_MISSING,g,b->keyid,1,0); }
   for(int p=0;p<NPR;p++){ Body*c=&w->b[p]; if(!c->on||c->free||c->in>=0||c->vent||c->stun){ if(b->note[p]) b->note[p]--; continue; }
     if(gsees(w,g,c->at)){ if(suspicious(w,p)){ int d=cheb(b->at,c->at); int was=b->note[p]; b->note[p]+=d<=3?2:1; if(was==0&&b->chase<0){ ev(w,E_NOTICE,g,p,0,0);} if(b->note[p]>=4&&b->chase<0){ b->chase=p; b->lost=0; b->last=c->at; b->busy=1; if(c->busy&&c->in<0){ c->busy=0; } ev(w,E_NOTICE,g,p,1,0); } if(b->note[p]>8) b->note[p]=8; } }
     else if(b->note[p]&&(w->t&1)) b->note[p]--; }
@@ -310,7 +315,7 @@ static void guard_step(World*w,int g){
 static void pris_step(World*w,int p){
   Body*b=&w->b[p]; if(!b->on||b->free) return; if(b->stun){ if(b->stun<255) b->stun--; b->illegal=0; return; } if(!b->busy) return; b->age++; if(b->slow){ b->slow--; return; }
   if(b->phase==0){ if(b->ppos<b->plen){ if(heldbulky(w,b)&&(w->t&1)) return;
-      if(b->tgt>=100||(b->verb==V_TAKE&&w->o[b->tgt].by>=0)||(b->tgt>=0&&b->tgt==w->cart_o&&w->cartst==1)){ int at=b->tgt>=100?w->b[b->tgt-100].at:w->o[b->tgt].by>=0?w->b[w->o[b->tgt].by].at:w->o[b->tgt].at; if(b->age>45){done(b);return;} if(canreach(w,b->at,at)&&(b->verb!=V_ENTER||manh(b->at,at)<=1)){ b->phase=1; act_p(w,p); return; } if(b->age%2==0){ flood(w,p,b->at); int s=reach(w,at); if(s<0){done(b);return;} setpath(b,b->at,s); if(!b->plen){ b->phase=1; act_p(w,p); return;} } }
+      if(b->tgt>=100||(b->verb==V_TAKE&&w->o[b->tgt].by>=0)||(b->tgt>=0&&b->tgt==w->cart_o&&w->cartst==1)){ int at=b->tgt>=100?w->b[b->tgt-100].at:w->o[b->tgt].by>=0?w->b[w->o[b->tgt].by].at:w->o[b->tgt].at; if(b->age>45){done(b);return;} if((b->verb==V_GIVE?canthrow(w,b->at,at):canreach(w,b->at,at))&&(b->verb!=V_ENTER||manh(b->at,at)<=1)){ b->phase=1; act_p(w,p); return; } if(b->age%2==0){ flood(w,p,b->at); int s=b->verb==V_GIVE?throwspot(w,at):reach(w,at); if(s<0){done(b);return;} setpath(b,b->at,s); if(!b->plen){ b->phase=1; act_p(w,p); return;} } }
       if(!stepto(w,p,b->path[b->ppos])){ done(b); return; } b->ppos++; if(b->free) return; if(b->ppos<b->plen) return; b->phase=1; return; } b->phase=1; }
   act_p(w,p); }
 
@@ -326,7 +331,7 @@ static void step(World*w){
   for(int g=FG;g<FD;g++) if(w->b[g].on) guard_step(w,g);
   for(int d=FD;d<MB;d++) if(w->b[d].on) dog_step(w,d);
   int left=0; for(int p=0;p<NPR;p++) if(w->b[p].on&&!w->b[p].free&&w->b[p].stun!=255) left++;
-  if(!left||w->t>=w->T) w->over=1; }
+  if(!left||w->t>=w->T||(w->stopat&&w->b[w->stopat-1].free)) w->over=1; }
 
 // ---- 감옥 짓기 ----
 static void w_clear(World*w){ for(unsigned i=0;i<sizeof(World);i++) ((u8*)w)[i]=0; w->rng=12345; w->T=480; w->cart_o=-1; w->cartper=170; w->cart0=70; for(int i=0;i<N;i++) w->terr[i]=OUT; for(int i=0;i<MO;i++){ w->o[i].by=-1; w->o[i].at=-1; w->o[i].home=-1; } for(int b=0;b<MB;b++){ w->b[b].hold[0]=w->b[b].hold[1]=w->b[b].worn=w->b[b].in=w->b[b].chase=-1; } }

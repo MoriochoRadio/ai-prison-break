@@ -1,0 +1,8 @@
+{
+  "name": "ai-prison-break",
+  "version": "1.0.0",
+  "private": true,
+  "description": "너구리 죄수와 펭귄 간수가 서로 배우며 수를 바꾸는 탈옥 게임",
+  "scripts": { "start": "npx http-server . -p 8080", "test": "node --test tests/rules.test.cjs tests/learn.test.cjs", "test:page": "node --test tests/page.test.cjs" },
+  "devDependencies": { "@napi-rs/canvas": "^1.2.1", "jsdom": "^31.3.0" }
+}

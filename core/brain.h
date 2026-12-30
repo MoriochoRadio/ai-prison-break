@@ -22,7 +22,7 @@ static float gaussish(){ return (rf()+rf()+rf()+rf()-2.0f)*1.732f; }
 static inline u32 hh(u32 a,u32 b){ a^=b+0x9e3779b9u+(a<<6)+(a>>2); a*=0x85ebca6bu; a^=a>>13; return a; }
 
 // 설정
-static float C_lr=2.5e-3f, C_tlr=0.08f, C_ent[2]={0.02f,0.02f}, C_gam=0.9975f, C_lam=0.93f, C_clip=0.2f, C_cur=0.15f, C_buddy=0.5f, C_catch=0.05f, C_table=1, C_net=1; static int C_epochs=3, C_mb=256, C_learnmask=3;
+static float C_lr=2.5e-3f, C_tlr=0.08f, C_ent[2]={0.02f,0.02f}, C_gam=0.9975f, C_lam=0.93f, C_clip=0.2f, C_cur=0.02f, C_buddy=0.5f, C_catch=0.05f, C_table=1, C_net=1; static int C_epochs=3, C_mb=256, C_learnmask=3;
 
 static i16 LASTI[MO]; static u8 DID[NPR][64]; static u8 VIS[1<<13]; // 오늘 가 본 상황
 #define NCNT (1<<18)
@@ -88,20 +88,22 @@ static void adam(int r,float scale){ float*p=(float*)&net[r],*g=(float*)&gnet,*m
 
 // ---- 하루 돌리기 ----
 static World BASE, WD; static int HEAD[MB], TAIL[MB]; static int LEARN_REC=1; static int GREEDY=0;
+static int GCN[MO+4]; // 간수가 살피거나 지킨 곳 세기
 static int NNEW; // 오늘 처음 겪은 상황
 // 죄수가 오늘 고른 일의 기록, 그리고 그 기록대로 다시 살아 보기
 #define ML 240
-typedef struct { u8 verb; i16 tgt; i8 item; } Act;
+typedef struct { u8 verb; i16 tgt; i8 item; i16 t; } Act;
 static Act LOGA[NPR][ML], SCR[NPR][ML]; static int NLOG[NPR], NSCR[NPR], SPOS[NPR]; static int SCRIPT=0; static u8 SKIP[NPR][ML];
-static int scripted(World*w,int p){ while(SPOS[p]<NSCR[p]&&SKIP[p][SPOS[p]]) SPOS[p]++; if(SPOS[p]>=NSCR[p]) return 0; Act*a=&SCR[p][SPOS[p]++]; for(int c=0;c<NCA;c++) if(CA[c].verb==a->verb&&CA[c].tgt==a->tgt&&CA[c].item==a->item) return c; return 0; }
+static int IDLE[NPR]; // 뺀 일 대신 그 시간만큼 가만히 있기
+static int scripted(World*w,int p){ int sk=0; while(SPOS[p]<NSCR[p]&&SKIP[p][SPOS[p]]){ SPOS[p]++; sk=1; } IDLE[p]=0; if(SPOS[p]>=NSCR[p]) return 0; Act*a=&SCR[p][SPOS[p]]; if((sk||(SPOS[p]>0&&SKIP[p][SPOS[p]-1]))&&w->t<a->t){ IDLE[p]=a->t-w->t; return 0; } SPOS[p]++; for(int c=0;c<NCA;c++) if(CA[c].verb==a->verb&&CA[c].tgt==a->tgt&&CA[c].item==a->item) return c; return 0; }
 static void decide(World*w,int id){
   int r=ISP(id)?0:1; if(r==0) cands_p(w,id); else cands_g(w,id); if(NCA<=0) return;
-  if(r==0&&SCRIPT){ int c=scripted(w,id); if(NLOG[id]<ML){ LOGA[id][NLOG[id]++]=(Act){CA[c].verb,CA[c].tgt,CA[c].item}; } begin(w,id,&CA[c]); return; } if(ND>=MAXD-1||NCP>=MAXCP-MC){ w->over=1; return; }
+  if(r==0&&SCRIPT){ int c=scripted(w,id); if(NLOG[id]<ML){ LOGA[id][NLOG[id]++]=(Act){CA[c].verb,CA[c].tgt,CA[c].item,w->t}; } begin(w,id,&CA[c]); if(IDLE[id]&&IDLE[id]<8) w->b[id].timer=8-IDLE[id]; return; } if(ND>=MAXD-1||NCP>=MAXCP-MC){ w->over=1; return; }
   Dec*d=&D[ND]; int save=NCP; d->role=r; d->body=id; d->t=w->t; d->rew=0; d->next=-1; if(r==0) feat_p(w,id,d); else feat_g(w,id,d);
   d->val=forward(d,r); float u=rndb(&w->b[id],1<<20)/(float)(1<<20); int a=0; if(GREEDY){ float m=-1; for(int c=0;c<d->nc;c++) if(PR[c]>m){m=PR[c];a=c;} } else { for(a=0;a<d->nc-1;a++){ u-=PR[a]; if(u<=0) break; } } d->act=a; d->logp=flog(PR[a]+1e-12f);
-  Cand*c=&CA[a]; if(r==0){ if(NLOG[id]<ML) LOGA[id][NLOG[id]++]=(Act){c->verb,c->tgt,c->item}; int ik=c->item>=0?w->o[c->item].k:0; int dk=(c->verb*5+(c->tgt+1)*3+ik*11)&63; if(DID[id][dk]<9) DID[id][dk]++;
+  Cand*c=&CA[a]; if(r==0){ if(NLOG[id]<ML) LOGA[id][NLOG[id]++]=(Act){c->verb,c->tgt,c->item,w->t}; int ik=c->item>=0?w->o[c->item].k:0; int dk=(c->verb*5+(c->tgt+1)*3+ik*11)&63; if(DID[id][dk]<9) DID[id][dk]++;
     u32 vk=(d->key^(d->key>>13))&((1<<13)-1); if(!VIS[vk]){ VIS[vk]=1; u32 ck=(d->key*0x9e3779b1u)>>14; if(LEARN_REC&&CNT[ck]<65535) CNT[ck]++; if(CNT[ck]==1) NNEW++; if(TAIL[id]>=0) D[TAIL[id]].rew+=C_cur/FSQRT((float)(CNT[ck]?CNT[ck]:1)); } }
-  else if(c->verb==V_INSPECT&&c->tgt>=0) LASTI[c->tgt]=w->t;
+  else { if(c->verb==V_INSPECT&&c->tgt>=0) LASTI[c->tgt]=w->t; if(LEARN_REC){ if(c->verb==V_INSPECT||c->verb==V_STAND) GCN[c->tgt]++; else if(c->verb==V_CHECK) GCN[MO]++; else if(c->verb==V_NOISE) GCN[MO+1]++; } }
   if(LEARN_REC){ if(TAIL[id]>=0) D[TAIL[id]].next=ND; else HEAD[id]=ND; TAIL[id]=ND; ND++; } else NCP=save;
   begin(w,id,c); }
 static void daystart(u32 seed){ WD=BASE; WD.rng=seed*2654435761u+99991; if(!WD.rng) WD.rng=1; for(int b=0;b<MB;b++){ WD.b[b].rng=hh(seed,b*77+13)|1; for(int i=0;i<4;i++) rndb(&WD.b[b],2); } for(int p=0;p<NPR;p++) NLOG[p]=SPOS[p]=0; NEV=0; for(int i=0;i<MO;i++) LASTI[i]=-200; for(int p=0;p<NPR;p++) for(int i=0;i<64;i++) DID[p][i]=0; for(int i=0;i<(1<<13);i++) VIS[i]=0; for(int b=0;b<MB;b++) HEAD[b]=TAIL[b]=-1; for(int p=0;p<NPR;p++) REWARD_P[p]=0; REWARD_ESC=0; NNEW=0; }
@@ -112,10 +114,13 @@ static void daytick(World*w){
   for(int p=0;p<NPR;p++) if(REWARD_P[p]){ for(int g=FG;g<FD;g++) if(TAIL[g]>=0) D[TAIL[g]].rew+=C_catch; REWARD_P[p]=0; } }
 static void dayrun(u32 seed){ daystart(seed); while(!WD.over) daytick(&WD); }
 // 방금 산 하루에서 없어도 됐던 일 가려내기: 하나씩 빼고 같은 날을 다시 살아 봅니다. 그래도 나가면 필요 없던 일입니다.
+static int MINT;
+static int tryday(u32 seed,int who){ daystart(seed); WD.stopat=who+1; while(!WD.over&&WD.t<MINT) daytick(&WD); return WD.b[who].free; }
 static int minimize(u32 seed,int who){ int keep=LEARN_REC; LEARN_REC=0; for(int p=0;p<NPR;p++){ NSCR[p]=NLOG[p]; for(int i=0;i<NLOG[p];i++){ SCR[p][i]=LOGA[p][i]; SKIP[p][i]=0; } }
-  SCRIPT=1; dayrun(seed); if(!WD.b[who].free){ SCRIPT=0; LEARN_REC=keep; return -1; } int tot=0,need=0;
-  for(int pass=0;pass<2;pass++) for(int p=NPR-1;p>=0;p--) for(int i=NSCR[p]-1;i>=0;i--){ if(SKIP[p][i]) continue; SKIP[p][i]=1; dayrun(seed); if(!WD.b[who].free) SKIP[p][i]=0; }
-  dayrun(seed); for(int p=0;p<NPR;p++) for(int i=0;i<NSCR[p];i++) if(!SKIP[p][i]) need++; SCRIPT=0; LEARN_REC=keep; return need; }
+  SCRIPT=1; MINT=9999; if(!tryday(seed,who)){ SCRIPT=0; LEARN_REC=keep; return -1; } MINT=WD.t+60; int need=0;
+  for(int p=0;p<NPR;p++) for(int i=SPOS[p];i<NSCR[p];i++) SKIP[p][i]=1; // 나간 뒤의 일
+  int ch=1; for(int sz=64;sz>=1;sz>>=1) for(int rep=0;rep<(sz==1?6:1)&&(sz>1||rep==0||ch);rep++){ ch=0; for(int q=1;q<=NPR;q++){ int p=(who+q)%NPR; for(int e=NSCR[p];e>0;e-=sz){ u8 old[64]; int any=0,b0=e-sz<0?0:e-sz; for(int i=b0;i<e;i++){ old[i-b0]=SKIP[p][i]; if(!SKIP[p][i]) any=1; SKIP[p][i]=1; } if(any){ if(!tryday(seed,who)) for(int i=b0;i<e;i++) SKIP[p][i]=old[i-b0]; else ch=1; } } } }
+  tryday(seed,who); for(int p=0;p<NPR;p++) for(int i=0;i<NSCR[p];i++) if(!SKIP[p][i]) need++; SCRIPT=0; LEARN_REC=keep; return need; }
 static void gae(){ // 하루가 끝난 뒤 되짚기
   for(int b=0;b<FD;b++){ int i=HEAD[b]; if(i<0||!LEARN_REC) continue; static int st[4096]; int n=0; while(i>=0&&n<4096){ st[n++]=i; i=D[i].next; } float a=0,nv=0; int nt=WD.t; for(int k=n-1;k>=0;k--){ Dec*d=&D[st[k]]; int dt=nt-d->t; float gm=fexp(dt*flog(C_gam)); float del=d->rew+(k==n-1?0:gm*nv)-d->val; a=del+(k==n-1?0:gm*C_lam*a); d->adv=a; d->ret=a+d->val; nv=d->val; nt=d->t; } } }
 static float STAT[12];

@@ -1,5 +1,5 @@
 // C로 짠 감옥을 자바스크립트에서 쓰기 쉽게 감싼 것. 페이지, 워커, node가 함께 씁니다.
-(function(G){
+PB_PART(function(G){
 const W=28,H=18,N=W*H;
 const T={OUT:0,WALL:1,BRICK:2,BARS:3,FENCE:4,FLOOR:5,STAFF:6,YARD:7,HOLE:8};
 const K={KEY:1,SPOON:2,UNIFORM:3,SHEET:4,COOKIE:5,RADIO:6,SOAP:7,CRATE:8,CART:9,BIN:10,VENT:11,CAM:12,FUSE:13,ALARM:14,BED:15,DOOR:16,LOCK:17,EDOOR:18,BRICK:19,FENCE:20};
@@ -35,4 +35,4 @@ function parse(def){ const g=def.map, terr=new Uint8Array(N), objs=[], bodies=[]
   for(const [c,x,y,i] of late){ if(c==='b'){ let b=0,bd=1e9; for(const q of bodies) if(q[0]<3){ const d=Math.abs(q[1]%W-i%W)+Math.abs((q[1]/W|0)-(i/W|0)); if(d<bd){bd=d;b=q[0];} } objs.push([15,i,b]); } if(c==='M'){ let bd=-1,dd=0; [1,-1,W,-W].forEach((s,d)=>{ let n=0,j=i+s; while(terr[j]>=5||terr[j]===3||terr[j]===4||terr[j]===0&&n<3){ n++; j+=s; if(n>9)break; } if(n>bd){bd=n;dd=d;} }); objs.push([12,i,dd]); } }
   return Object.assign({},def,{terr,objs,bodies}); }
 G.PB={W,H,N,T,K,V,E,M,GATE,Jail,parse};
-})(typeof globalThis!=='undefined'?globalThis:self);
+});

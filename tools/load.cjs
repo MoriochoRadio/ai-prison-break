@@ -1,1 +1,1 @@
-const fs=require('fs'),path=require('path'); const r=path.join(__dirname,'..'); for(const f of ['core','jail','maps','story']) (0,eval)(fs.readFileSync(path.join(r,'src',f+'.js'),'utf8')); module.exports=globalThis.PB;
+const fs=require('fs'),path=require('path'); const r=path.join(__dirname,'..'); for(const f of ['core','part','jail','maps','story','trace','lab']) (0,eval)(fs.readFileSync(path.join(r,'src',f+'.js'),'utf8')); module.exports=globalThis.PB;

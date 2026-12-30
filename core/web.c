@@ -1,5 +1,5 @@
 // 브라우저와 node가 부르는 함수들
-#include "brain.h"
+#include "check.h"
 #define EX __attribute__((visibility("default")))
 EX void j_clear(int T,int rolls,int c0,int cper,int id){ w_clear(&BASE); BASE.T=T; BASE.rolls=rolls; BASE.cart0=c0; BASE.cartper=cper; PRISON=hh(0x1234567,id); }
 EX void j_terr(int i,int t){ BASE.terr[i]=t; }
@@ -24,6 +24,9 @@ EX int d_min(int seed,int who){ return minimize(seed,who); }
 EX u8* d_skip(int p){ return SKIP[p]; } EX int d_nlog(int p){ return NSCR[p]; }
 EX void d_script(int on){ SCRIPT=on; }
 EX int d_gate(int p){ return WD.b[p].gate; }
+EX int* g_cnt(){ return GCN; } EX void g_clr(){ for(int i=0;i<MO+4;i++) GCN[i]=0; }
+EX void d_unskip(){ for(int p=0;p<NPR;p++) for(int i=0;i<ML;i++) SKIP[p][i]=0; }
+EX int d_log(int p,int i,int f){ Act*a=&SCR[p][i]; return f==0?a->verb:f==1?a->tgt:f==2?a->item:a->t; }
 EX int e_n(){ return NEV; } EX Ev* e_ptr(){ return EV; }
 EX World* w_ptr(){ return &WD; } EX World* w_base(){ return &BASE; }
 EX float* s_ptr(){ return STAT; }
@@ -36,5 +39,6 @@ EX int sn_size(){ return (int)(sizeof(Net)+sizeof(TP[0])+sizeof(TV[0])); }
 static float SNB[(sizeof(Net)+sizeof(float)*NTB*2)/4];
 EX float* sn_get(int r){ __builtin_memcpy(SNB,&net[r],sizeof(Net)); __builtin_memcpy(SNB+NPAR,TP[r],sizeof(TP[r])); __builtin_memcpy(SNB+NPAR+NTB,TV[r],sizeof(TV[r])); return SNB; }
 EX void sn_set(int r){ __builtin_memcpy(&net[r],SNB,sizeof(Net)); __builtin_memcpy(TP[r],SNB+NPAR,sizeof(TP[r])); __builtin_memcpy(TV[r],SNB+NPAR+NTB,sizeof(TV[r])); }
+EX int q_relaxed(){ return relaxed(&BASE); } EX int q_solve(){ return solve(); } EX int q_n(){ return NSOL; } EX int q_act(int i,int f){ return f==0?SOL[i].verb:f==1?SOL[i].tgt:f==2?SOL[i].item:f==3?SOLW[i]:SOL[i].t; }
 EX u8* w_room(){ return ROOM; }
 EX int w_caught(int p){ return WD.b[p].caught; }
