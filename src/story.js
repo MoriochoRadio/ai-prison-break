@@ -11,12 +11,12 @@ function rooms(j){ const p=j.x.w_room(),room=j.u8.slice(p,p+PB.N),terr=j.map.ter
   const out={}; for(const r in cnt){ const t=+Object.entries(cnt[r]).sort((a,b)=>b[1]-a[1])[0][0]; out[r]=t===0?'바깥':nm[r]?nm[r][0]:t===7?'마당':t===6?'간수 구역':'복도'; } return at=>at<0?'':(room[at]?out[room[at]]:'문간'); }
 function clock(t){ return t>=60?Math.floor(t/60)+'분 '+(t%60?t%60+'초':''):t+'초'; }
 // 하루의 기록 → 문장들. who를 주면 그 죄수와 얽힌 일만.
-function tell(j,ev,names){ const where=rooms(j); const kind=i=>i>=0&&i<100?j.obj(i).k:0, nm=i=>NAME[kind(i)]||'무언가', B=i=>WHO[i]||'누군가'; const out=[]; const di=[-1,-1,-1]; let last={};
+function tell(j,ev,names){ const where=rooms(j); const kind=i=>i>=0&&i<100?j.obj(i).k:0, nm=i=>NAME[kind(i)]||'무언가', B=i=>WHO[i]||'누군가'; const out=[]; const di=[-1,-1,-1]; let last={}; const hm={}; // 같은 간수의 "어?"는 가끔만
   const add=(e,who,text,big)=>out.push({t:e.t,who,text:text.trim(),big:big||0,d:who>=0&&who<3?di[who]:-1,e:e.e,a:e.a});
   for(const e of ev){ const w=e.who; const P=w<3&&w>=0;
     switch(e.e){
     case 'DECIDE': if(P){ di[w]++; last[w]=e; } break;
-    case 'TAKE': add(e,w,J(nm(e.a),'을')+(kind(e.a)===K.CRATE?' 번쩍 듦':kind(e.a)===K.CART?' 붙잡음':' 슬쩍함')); break;
+    case 'TAKE': if(out.length&&out[out.length-1].e==='PUSH'&&out[out.length-1].t===e.t) break; add(e,w,J(nm(e.a),'을')+(kind(e.a)===K.CRATE?' 번쩍 듦':kind(e.a)===K.CART?' 붙잡음':' 슬쩍함')); break;
     case 'STEAL': add(e,w,B(e.b)+' 허리춤에서 '+J(nm(e.a),'을')+' 빼냄',1); break;
     case 'ENTER': add(e,w,kind(e.a)===K.VENT?'환풍구로 기어 들어감':(kind(e.a)===K.CART?'세탁 카트에 숨음':'큰 통에 숨음'),1); break;
     case 'LEAVE': add(e,w,J(nm(e.a),'으로').replace(/으?로$/,'')+'에서 나옴'); break;
@@ -39,12 +39,12 @@ function tell(j,ev,names){ const where=rooms(j); const kind=i=>i>=0&&i<100?j.obj
     case 'PUSH': add(e,w,'안에 친구가 숨은 카트를 밀기 시작함',1); break;
     case 'CATCH': add(e,e.a,B(w)+'에게 들켜 감방으로 돌아감',1); break;
     case 'ESCAPE': add(e,w,'탈옥 성공',2); break;
-    case 'NOTICE': add(e,w,e.b?'"거기 서!" '+J(B(e.a),'을')+' 쫓기 시작':'"어?" 하고 고개를 갸웃함'); break;
+    case 'NOTICE': if(e.b){ const l=out[out.length-1]; if(l&&l.e==='NOTICE'&&l.who===w&&e.t-l.t<=8) out.pop(); } else if(e.t-(hm[w]||-99)<25){ hm[w]=e.t; break; } else hm[w]=e.t; add(e,w,e.b?'"거기 서!" '+J(B(e.a),'을')+' 쫓기 시작':'"어?" 하고 고개를 갸웃함'); break;
     case 'LOST': add(e,w,J(B(e.a),'을')+' 놓침'); break;
     case 'EAT': add(e,w,J(B(e.b),'이')+' 준 쿠키에 정신이 팔림',1); break;
     case 'LICK': add(e,w,J(B(e.a),'을')+' 넘어뜨리고 얼굴을 핥음',1); break;
     case 'SLIP': add(e,w,'비누를 밟고 미끄러짐',1); break;
-    case 'INSPECT': if(e.b) add(e,w,J(nm(e.a),'을')+' 살펴보다 수상한 걸 찾음'); break;
+    case 'INSPECT': if(e.b&&!out.slice(-3).some(l=>l.t===e.t&&l.who===w&&/REPAIR|MISSING|WANTED/.test(l.e))) add(e,w,J(nm(e.a),'을')+' 살펴보다 수상한 걸 찾음'); break;
     case 'REPAIR': add(e,w,J(nm(e.a),'을')+' 고쳐 놓음'); break;
     case 'MISSING': add(e,w,J(nm(e.a),'이')+(e.b?' 허리춤에 없는 걸 뒤늦게 알아챔':' 없어진 걸 알아챔')+(kind(e.a)===K.UNIFORM?'. 이제 위장이 안 통함':kind(e.a)===K.KEY?'. 자물쇠를 바꿈':''),1); break;
     case 'FOUND': add(e,-1,'카메라가 '+J(B(e.b),'을')+' 잡아냄',1); break;
