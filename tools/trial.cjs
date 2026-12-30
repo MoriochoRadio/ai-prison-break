@@ -1,0 +1,7 @@
+// 작은 시험: 갓 태어난 죄수가 며칠 만에 무엇을 찾아내나
+const PB=require('./load.cjs'); const a=Object.fromEntries(process.argv.slice(2).map(s=>s.split('='))); const j=new PB.Jail(); const m=PB.parse(PB_MAPS.find(x=>x.id===(a.map||'crumb')));
+const names=k=>Object.entries(PB.M).filter(([n,b])=>k&b).map(([n])=>n).join('+')||'WALK';
+j.x.b_seed(+(a.seed||1)); j.load(m,1); j.x.b_init(0); j.x.b_init(1); j.set({learn:+(a.learn||3)}); for(const k of ['lr','tlr','entP','entG','cur','gam','catch_','net','table','epochs','buddy']) if(a[k]!==undefined) j.set({[k]:+a[k]});
+const days=+(a.days||20000),every=+(a.every||2000),batch=+(a.batch||64); let day=0,t0=Date.now(),cnt={},esc=0,tk=0,seen={},c2=0,nw=0;
+for(;day<days;){ for(let i=0;i<batch;i++){ const n=j.x.d_run(day*7+1+ (+(a.seed||1))*1e6|0); day++; tk+=j.x.d_t(); nw+=j.x.d_new(); if(n){ esc++; for(let p=0;p<3;p++){ const k=j.x.d_mask(p); if(k){ cnt[k]=(cnt[k]||0)+1; if(!seen[k]){ seen[k]=day; if(a.v) console.log('  day',day,names(k)); } } } } c2+=j.x.w_caught(0); }
+  j.x.d_learn(); if(day%every<batch){ const s=j.stat(); console.log(day,'esc',(esc/every).toFixed(3),'caught',(c2/every).toFixed(2),'len',(tk/every|0),'new',(nw/every).toFixed(2),'ent',s[0].toFixed(2),s[4].toFixed(2),'n/day',((s[3]+s[7])/batch).toFixed(1),((Date.now()-t0)/1000).toFixed(1)+'s',Object.entries(cnt).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,n])=>names(+k)+':'+n).join(' ')); cnt={};esc=0;tk=0;c2=0;nw=0; } }
