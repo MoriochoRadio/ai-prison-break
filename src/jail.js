@@ -7,7 +7,7 @@ const V=['WAIT','WAITL','LEAVE','WEAR','OUT','GOTO','TAKE','ENTER','PRESS','CLIM
 const E=['NONE','TAKE','STEAL','ENTER','LEAVE','CRAWL','WEAR','DUG','UNSCREW','COVER','DUMMY','GIVE','PLACE','ALARM','FUSE','CLIMB','TAIL','KEYDOOR','EDOOR','ALARMDOOR','CATCH','ESCAPE','NOTICE','LOST','EAT','LICK','SLIP','LURED','INSPECT','FOUND','REPAIR','LIGHTS','MISSING','ROLL','FOOLED','FRISK','CARTGO','CARTBACK','STOP','WANTED','HOLE','PUSH','DECIDE'];
 const M={HOLE:1,FENCE:2,VENT:4,KEY:8,UNIFORM:16,TAIL:32,ALARM:64,CART:128,PUSHED:256,FUSE:512,COOKIE:1024,RADIO:2048,COVER:4096,DUMMY:8192,SOAP:16384,BUDDY:32768,WEDGE:65536,WALK:131072};
 const GATE=['걸어서','벽 구멍','울타리','열쇠','간수복','뒤따라 나감','화재 경보','문 괴기','세탁 카트','친구가 민 카트'];
-const SET={lr:0,tlr:1,entP:2,entG:3,gam:4,lam:5,clip:6,cur:7,buddy:8,catch_:9,table:10,epochs:11,mb:12,learn:13,greedy:14,rec:15,net:16,sil:17};
+const SET={lr:0,tlr:1,entP:2,entG:3,gam:4,lam:5,clip:6,cur:7,buddy:8,catch_:9,table:10,epochs:11,mb:12,learn:13,greedy:14,rec:15,net:16,sil:17,early:18,warm:19,comf:20};
 const FLDS='World Body Obj terr o b dark no Ev fire cartst B_at B_hold B_worn B_in B_on B_dir B_free B_stun B_caught B_wanted B_verb B_phase B_tgt B_item B_illegal B_chase B_note B_nk B_nage B_vent B_friendly O_k O_st O_known O_param O_at O_home O_hp O_by O_occ'.split(' ');
 let mod=null;
 function bytes(){ if(G.PB_BYTES) return G.PB_BYTES; const s=atob(G.PB_WASM),b=new Uint8Array(s.length); for(let i=0;i<b.length;i++) b[i]=s.charCodeAt(i); return G.PB_BYTES=b; }

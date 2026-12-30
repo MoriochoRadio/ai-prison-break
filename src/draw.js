@@ -11,7 +11,7 @@ class Stage{
   setMap(map,full){ this.map=map; if(full) this.box={x:0,y:0,w:W,h:H}; else this.crop(map); this.bg=null; }
   size(wpx,dpr,maxh){ const b=this.box; let S=wpx/b.w; if(maxh&&S*b.h>maxh) S=maxh/b.h; this.S=S; this.dpr=dpr||1; const w=Math.round(wpx),h=Math.round(S*b.h); if(this.cv.width!==Math.round(w*this.dpr)||this.cv.height!==Math.round(h*this.dpr)){ this.cv.width=Math.round(w*this.dpr); this.cv.height=Math.round(h*this.dpr); } this.vw=w; this.vh=h; this.ox=(w-S*b.w)/2; if(this.cv.style){ this.cv.style.height=h+'px'; } this.bg=null; }
   tileAt(px,py){ const x=Math.floor((px-this.ox)/this.S)+this.box.x,y=Math.floor(py/this.S)+this.box.y; return x<0||y<0||x>=W||y>=H?-1:y*W+x; }
-  makebg(terr){ const S=48,b=this.box,c=this.mk(); c.width=b.w*S; c.height=b.h*S; const g=c.getContext('2d'); g.translate(-b.x*S,-b.y*S); this.paintFloor(g,S,terr); this.bg=c; this.bgS=S; this.bgT=terr.slice(); }
+  makebg(terr){ const S=Math.max(48,Math.min(96,Math.ceil(this.S*(this.dpr||1)*1.6))),b=this.box,c=this.mk(); c.width=b.w*S; c.height=b.h*S; const g=c.getContext('2d'); g.translate(-b.x*S,-b.y*S); this.paintFloor(g,S,terr); this.bg=c; this.bgS=S; this.bgT=terr.slice(); }
   paintFloor(g,S,terr){ const T=i=>i<0||i>=N?0:terr[i]; const solid=t=>t===1||t===2;
     g.fillStyle=C.grass; g.fillRect(0,0,W*S,H*S);
     for(let i=0;i<N;i++){ const x=(i%W)*S,y=(i/W|0)*S,t=T(i),r=seedr(i);
