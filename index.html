@@ -7,8 +7,8 @@
 <meta name="description" content="너구리 죄수들이 감옥의 빈틈을 스스로 찾아내고, 펭귄 간수들은 그걸 막는 법을 배웁니다. 감옥은 내가 짓습니다.">
 <meta name="theme-color" content="#f590ad">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f590ad'/%3E%3Cpath d='M0 4h32v5H0zM0 14h32v5H0zM0 24h32v5H0z' fill='%23231a4d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="fonts/fonts.css?v=5">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="fonts/fonts.css?v=6">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
@@ -47,7 +47,7 @@
   </section>
 
   <aside id="panel">
-    <div id="count"><p><strong id="dayN">0</strong>일째</p><p id="sub">아직 아무도 연습하지 않았어요.</p></div>
+    <div id="count"><p><strong id="dayN">0</strong>일째</p><p id="sub">죄수들을 가두는 중이에요.</p></div>
     <button id="go" class="big">연습 시작</button>
     <div class="row"><div class="seg" role="group" aria-label="연습 빠르기"><button data-pace="120">천천히</button><button data-pace="500" aria-pressed="true">보통</button><button data-pace="0">전속력</button></div></div>
     <div id="rate" hidden>
@@ -79,8 +79,7 @@
 <main id="build" hidden>
   <section id="edBox">
     <div class="stagetop"><label class="pick"><span class="vh">시작할 감옥</span><select id="edFrom"></select></label><input id="edName" maxlength="16" aria-label="감옥 이름" placeholder="감옥 이름"></div>
-    <div id="edPlan"><canvas id="ed" role="img" aria-label="감옥 도면"></canvas><canvas id="lens" aria-hidden="true" hidden></canvas></div>
-    <p id="edTip">물건을 고르고 도면을 누르세요. 끌면 이어서 그려져요.</p>
+    <div id="edPlan"><canvas id="ed" role="img" aria-label="감옥 도면"></canvas><canvas id="lens" aria-hidden="true" hidden></canvas><p id="edTip">물건을 고르고 도면을 누르세요. 끌면 이어서 그려져요.</p></div>
     <div id="palette"></div>
   </section>
   <aside id="edPanel">
@@ -98,15 +97,15 @@
   <div id="posters"></div>
 </main>
 <div id="toast" role="status" hidden></div>
-<script src="src/core.js?v=5"></script>
-<script src="src/part.js?v=5"></script>
-<script src="src/jail.js?v=5"></script>
-<script src="src/maps.js?v=5"></script>
-<script src="src/story.js?v=5"></script>
-<script src="src/trace.js?v=5"></script>
-<script src="src/lab.js?v=5"></script>
-<script src="src/draw.js?v=5"></script>
-<script src="src/build.js?v=5"></script>
-<script src="src/app.js?v=5"></script>
+<script src="src/core.js?v=6"></script>
+<script src="src/part.js?v=6"></script>
+<script src="src/jail.js?v=6"></script>
+<script src="src/maps.js?v=6"></script>
+<script src="src/story.js?v=6"></script>
+<script src="src/trace.js?v=6"></script>
+<script src="src/lab.js?v=6"></script>
+<script src="src/draw.js?v=6"></script>
+<script src="src/build.js?v=6"></script>
+<script src="src/app.js?v=6"></script>
 </body>
 </html>

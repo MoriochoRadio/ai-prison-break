@@ -68,7 +68,7 @@ main{max-width:1500px;margin:auto;padding:0 clamp(14px,3vw,36px) 60px;display:gr
 
 #film{background:var(--paper);padding:18px;margin-top:2px}
 #filmName{font-size:30px}
-#steps{margin-top:14px;columns:2 300px;column-gap:26px}
+#steps{position:relative;margin-top:14px;columns:2 300px;column-gap:26px}
 #steps li{break-inside:avoid;margin:0}
 #steps button{display:grid;grid-template-columns:78px minmax(0,1fr);white-space:normal;gap:10px;width:100%;text-align:left;border:0;background:none;min-height:34px;padding:5px 8px;font-weight:600;align-items:baseline}
 #steps button:hover{background:var(--blush)}
@@ -132,7 +132,9 @@ main{max-width:1500px;margin:auto;padding:0 clamp(14px,3vw,36px) 60px;display:gr
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);font-weight:700;padding:12px 18px;z-index:9;max-width:92vw}
 
 @media (max-width:960px){main{grid-template-columns:minmax(0,1fr)} #news{max-height:380px}
+ /* 연습 단추를 맨 위로 */
+ #panel{display:flex;flex-direction:column} #go{order:-1;margin-bottom:14px}
  /* 짓기 화면: 도면 바로 밑에 예산과 검사 결과, 그 밑에 물건 */
  #build{display:flex;flex-direction:column;align-items:stretch;gap:0} #build>*,#edBox>*,#edPanel>*{min-width:0;flex:none} #edBox,#edPanel{display:contents} #edPanel>*{order:3;margin:0;background:var(--paper);padding:12px 16px} #edPanel>#budget{order:1;padding-bottom:4px} #edPanel>#verdict{order:1;padding:12px 16px} #edPanel>#verdict:not(.no):not(.open){background:#e6ecff} #edPanel>#verdict.no{background:var(--ink)} #edPanel>#verdict.open{background:var(--sun)} #palette{order:2} #edPanel>#edGo{background:var(--ink)} #edPanel>h2{padding-bottom:4px}}
-@media (max-width:620px){#edPlan{position:sticky;top:0;z-index:2} #palette{display:block} header{padding-top:12px} main{padding-left:0;padding-right:0;gap:14px} .stagetop,.wallhead,#posters{padding-left:14px;padding-right:14px} #player{flex-wrap:wrap} #scrub{order:5;flex-basis:100%} nav{width:100%} nav button{font-size:18px;padding:6px 8px} #cap{bottom:8px;font-size:14.5px;padding:6px 12px} .poster:first-child{grid-column:auto} #steps{columns:1}}
+@media (max-width:620px){#edPlan{position:sticky;top:0;z-index:2} #palette{display:block} header{padding-top:12px} main{padding-left:0;padding-right:0;gap:14px} .stagetop,.wallhead,#posters{padding-left:14px;padding-right:14px} #player{flex-wrap:wrap} #scrub{order:5;flex-basis:100%} nav{width:100%} nav button{font-size:18px;padding:6px 8px} #cap{bottom:8px;font-size:14.5px;padding:6px 12px} .poster:first-child{grid-column:auto} #steps{columns:1;max-height:min(46vh,340px);overflow:auto} header{padding-bottom:8px;gap:2px 28px} .stagetop{gap:4px 14px;margin-bottom:8px} .stagetop p{flex-basis:200px;font-size:15px;line-height:1.4} #player{padding:8px 12px;gap:4px 12px} #panel{padding-top:12px}}
 @media (prefers-reduced-motion:reduce){#card.in,#card.out{animation:none} .ratebar i{transition:none}}
