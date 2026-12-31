@@ -84,7 +84,7 @@ main{max-width:1500px;margin:auto;padding:0 clamp(14px,3vw,36px) 60px;display:gr
 .ratebar i{display:block;height:100%;width:0;background:var(--stripe);transition:width .25s}
 #budFill{background:var(--blue)} .over #budFill{background:var(--deep)} .over #bud{color:var(--deep)}
 #rate{margin-top:16px} #rateText{font-weight:800;margin:6px 0 10px} #turnText{margin-bottom:8px;font-size:15px}
-#news{max-height:560px;overflow:auto;border-top:3px solid var(--ink)}
+#news{max-height:400px;overflow:auto;border-top:3px solid var(--ink)}
 #news li{border-bottom:1px solid #d9d2ee}
 #news .empty{padding:12px 0;font-size:15px}
 #news button{display:block;width:100%;text-align:left;border:0;padding:11px 8px;background:none;font-weight:700;min-height:44px}

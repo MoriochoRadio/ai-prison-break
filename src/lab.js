@@ -25,7 +25,7 @@ class Lab{
       let who=-1,fresh=null; for(let p=0;p<3;p++){ const m=x.d_mask(p); if(!m) continue; const g=x.d_gate(p); this.cnt[g]++; if(!this.gate[g]){ this.gate[g]=this.day; this.post({t:'gate',g,name:GN[g],day:this.day}); } const k=g+':'+m; if(!this.sig[k]) fresh=[k,p]; this.sig[k]=(this.sig[k]||0)+1; }
       if(fresh&&made<2){ made++; const f=this.film(sd,fresh[1],this.day); if(f) this.post({t:'film',film:f}); } else if(fresh) delete this.sig[fresh[0]]; }
     x.d_learn(); }
-  rate(){ if(!this.win) return 0; let s=0; for(const v of this.win) s+=v; return this.win.length?s/this.win.length:0; }
+  rate(){ if(!this.win) return 0; let s=0; for(const v of this.win) s+=v; if(this.win.length>=64) return s/this.win.length; const r=this.rounds&&this.rounds[this.rounds.length-1]; return r?r.rate:this.win.length?s/this.win.length:0; } // 차례가 막 바뀌면 방금 잰 값으로
   turn(force){ // 차례 넘기기
     const r=this.rate(),P=this.phase==='P',d=this.pd; if(!force){ if(d<1500) return false; if(P&&(this.first===0||(r<.6&&d<(r<.05?14000:5000)))) return false; if(!P&&r>.12&&d<4000) return false; }
     const m=this.measure(200),g=this.guards(d); const top=g.map((v,i)=>[i,v]).filter(q=>q[1]>0); const row={round:this.round,phase:this.phase,day:this.day,days:d,rate:m.rate,by:m.by,guard:g}; const prev=this.lastG; if(!P){ this.lastG=g; const base=prev||this.g0||g; row.shift=top.map(q=>({name:this.spot(q[0]),from:base[q[0]],to:q[1]})).sort((a,b)=>(b.to-b.from)-(a.to-a.from)).slice(0,3); } else if(!this.g0) this.g0=g;
